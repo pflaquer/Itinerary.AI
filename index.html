@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WanderWise: AI Travel Expert Platform</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <!-- Load QR Code Generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode.js/1.0.0/qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fafc;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .itinerary-step {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            transition: transform 0.3s ease;
+        }
+        .itinerary-step:hover {
+            transform: translateY(-2px);
+        }
+        #loading-indicator {
+            border-top-color: #3b82f6;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @-webkit-keyframes spinner {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .gemini-source {
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 0.5rem;
+        }
+        .gemini-source a {
+            color: #3b82f6;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 bg-gray-50">
+    <div class="container mx-auto">
+        <!-- Header & Branding -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold text-blue-800">WanderWise</h1>
+            <p id="user-info" class="text-gray-500 mt-1 text-sm">Loading user...</p>
+            <div class="mt-4 flex justify-center space-x-4">
+                <button onclick="showGenerator()" class="px-4 py-2 rounded-lg font-medium transition duration-200" id="btn-generator">
+                    <span class="text-blue-600 border-b-2 border-blue-600">AI Itinerary Generator</span>
+                </button>
+                <button onclick="showLeaderboard()" class="px-4 py-2 rounded-lg font-medium bg-gray-200 hover:bg-gray-300 transition duration-200" id="btn-leaderboard">
+                    <span class="text-gray-700">View Top Guides</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Generator View (MOVED TO THE TOP) -->
+        <section id="generator-view">
+            <div id="ai-generator" class="bg-white p-6 md:p-8 rounded-xl shadow-xl border border-gray-100">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4">Describe Your Dream Trip</h2>
+                <textarea id="prompt-input" rows="4" placeholder="Example: A relaxing 7-day trip to Italy in early summer, focusing on great food, wine, and minimal crowds."
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 resize-none"></textarea>
+                
+                <button id="generate-button" onclick="generateItinerary()"
+                    class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition duration-200 mt-4 shadow-md">
+                    Generate My Itinerary
+                </button>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div id="loading-indicator" class="hidden w-12 h-12 border-4 border-gray-200 border-t-4 rounded-full mx-auto my-10"></div>
+            
+            <!-- Output Area -->
+            <div id="itinerary-output" class="mt-8">
+                <!-- Itinerary content or share info will appear here -->
+            </div>
+        </section>
+
+        <!-- Leaderboard View -->
+        <section id="leaderboard-view" class="hidden">
+            <h2 class="text-3xl font-bold text-center text-gray-800 mb-8">🏆 Top 10 Caribbean Travel Experts</h2>
+            <div id="leaderboard-list" class="space-y-4">
+                <!-- Leaderboard content will be populated here -->
+            </div>
+        </section>
+
+        <!-- Feature Cards (Marketing Section) (MOVED DOWN) -->
+        <section id="marketing-cards" class="mb-12">
+            <h2 class="text-3xl font-bold text-center text-gray-800 mb-8">Why WanderWise is Your Next Travel Partner</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Card 1: Expert Curation -->
+                <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border border-gray-100">
+                    <img src="https://placehold.co/600x400/38a169/ffffff?text=Expert+Curated" alt="Curated by Real Experts" class="w-full h-40 object-cover rounded-lg mb-4">
+                    <h3 class="text-xl font-semibold text-green-700 mb-2">Curated by Real Experts</h3>
+                    <p class="text-gray-600 text-sm">Access travel plans refined by seasoned globetrotters. Download their proven itineraries and get tips only insiders know.</p>
+                </div>
+                <!-- Card 2: AI Customization -->
+                <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border border-gray-100">
+                    <img src="https://placehold.co/600x400/4299e1/ffffff?text=AI+Custom+Plans" alt="AI-Powered Customization" class="w-full h-40 object-cover rounded-lg mb-4">
+                    <h3 class="text-xl font-semibold text-blue-700 mb-2">AI-Powered Customization</h3>
+                    <p class="text-gray-600 text-sm">Use our AI generator to instantly draft a custom trip based on your budget, style, and timeline. Start smart, travel better.</p>
+                </div>
+                <!-- Card 3: Monetization -->
+                <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border border-gray-100">
+                    <img src="https://placehold.co/600x400/ed8936/ffffff?text=Monetize+Your+Skills" alt="Monetize Your Expertise" class="w-full h-40 object-cover rounded-lg mb-4">
+                    <h3 class="text-xl font-semibold text-yellow-700 mb-2">Monetize Your Expertise</h3>
+                    <p class="text-gray-600 text-sm">Turn your travel advice into passive income. Earn commissions when friends or followers download your saved itineraries.</p>
+                </div>
+            </div>
+        </section>
+
+        
+    </div>
+
+    <!-- Firebase Initialization and Scripting -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, runTransaction, collection, query, limit, getDocs, orderBy, startAt } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Set Firebase logging level for debugging
+        setLogLevel('Debug');
+        
+        // --- Global Variables (Provided by Canvas Environment) ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-wanderwise-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // --- Firebase/App State ---
+        let app;
+        let db;
+        let auth;
+        let userId = 'loading'; // Will be set after auth check
+        let itineraryData = null; // Stores the currently generated itinerary
+
+        // --- Constants ---
+        const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=";
+        const ITINERARY_COLLECTION = `artifacts/${appId}/public/data/itineraries`;
+
+        // --- DOM Elements ---
+        const promptInput = document.getElementById('prompt-input');
+        const generateButton = document.getElementById('generate-button');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const itineraryOutput = document.getElementById('itinerary-output');
+        const userInfo = document.getElementById('user-info');
+        const generatorView = document.getElementById('generator-view');
+        const leaderboardView = document.getElementById('leaderboard-view');
+        const btnGenerator = document.getElementById('btn-generator');
+        const btnLeaderboard = document.getElementById('btn-leaderboard');
+        const marketingCards = document.getElementById('marketing-cards');
+
+        // --- Core Functions ---
+
+        /** Initializes Firebase and authenticates the user. */
+        async function initializeFirebase() {
+            try {
+                if (!app) {
+                    app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+                }
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                    } else {
+                        // Fallback if anonymous sign-in fails
+                        userId = crypto.randomUUID(); 
+                    }
+                    userInfo.textContent = \`User ID: \${userId}\`;
+                    
+                    // Check URL for shared itinerary after auth is ready
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const itineraryId = urlParams.get('id');
+                    if (itineraryId) {
+                        loadSharedItinerary(itineraryId);
+                    }
+                });
+
+            } catch (error) {
+                console.error("Firebase initialization or authentication failed:", error);
+                userInfo.textContent = "Error: Could not connect to service.";
+            }
+        }
+
+        /**
+         * Retries a fetch request using exponential backoff.
+         * @param {string} url - The URL to fetch.
+         * @param {object} options - Fetch request options.
+         * @param {number} maxRetries - Maximum number of retries.
+         * @returns {Promise<Response>} The fetch response.
+         */
+        async function fetchWithBackoff(url, options, maxRetries = 5) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.status === 429) {
+                        // Too Many Requests, wait and retry
+                        const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        continue;
+                    }
+                    return response;
+                } catch (error) {
+                    // Network or other error, wait and retry
+                    const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    if (i === maxRetries - 1) throw error;
+                }
+            }
+        }
+
+        /** Generates an itinerary using the Gemini API with structured JSON output and grounding. */
+        window.generateItinerary = async function() {
+            const prompt = promptInput.value.trim();
+            if (!prompt) {
+                renderMessageBox("Please enter a description for your perfect vacation!", 'bg-yellow-100 text-yellow-800');
+                return;
+            }
+
+            itineraryOutput.innerHTML = '';
+            generateButton.disabled = true;
+            loadingIndicator.classList.remove('hidden');
+
+            const systemPrompt = "You are a world-class travel planner. Based on the user's request, generate a realistic, daily itinerary. Your response MUST be a JSON array of objects following the provided schema, with each object representing one day of the trip. Use Google Search grounding to ensure accuracy of locations and activities.";
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                tools: [{ "google_search": {} }], // Enable search grounding
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                "day": { "type": "INTEGER", "description": "Day number, starting from 1." },
+                                "theme": { "type": "STRING", "description": "A short, engaging theme for the day (e.g., 'Ancient Roman History', 'Wine Tasting and Relax')." },
+                                "activities": {
+                                    "type": "ARRAY",
+                                    "description": "A list of detailed activities for the day.",
+                                    "items": { "type": "STRING" }
+                                }
+                            },
+                            "propertyOrdering": ["day", "theme", "activities"]
+                        }
+                    }
+                }
+            };
+
+            try {
+                const response = await fetchWithBackoff(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    const jsonString = candidate.content.parts[0].text;
+                    const generatedItinerary = JSON.parse(jsonString);
+                    
+                    // Store the generated data for sharing
+                    itineraryData = generatedItinerary;
+                    
+                    const groundingMetadata = candidate.groundingMetadata;
+                    let sources = [];
+                    if (groundingMetadata && groundingAttributions) {
+                        sources = groundingMetadata.groundingAttributions
+                            .map(attribution => ({
+                                uri: attribution.web?.uri,
+                                title: attribution.web?.title,
+                            }))
+                            .filter(source => source.uri && source.title);
+                    }
+
+                    renderItinerary(generatedItinerary, sources, false);
+
+                } else {
+                    renderMessageBox("AI generation failed. Please try a different prompt or check your connection.", 'bg-red-100 text-red-800');
+                    console.error("Gemini API response was missing expected content:", result);
+                }
+
+            } catch (error) {
+                renderMessageBox(\`An error occurred during generation: \${error.message}\`, 'bg-red-100 text-red-800');
+                console.error(error);
+            } finally {
+                generateButton.disabled = false;
+                loadingIndicator.classList.add('hidden');
+            }
+        };
+
+        /** Renders the itinerary from the data structure. */
+        function renderItinerary(itinerary, sources, isShared = false, creatorId = null, downloadCount = 0) {
+            let html = \`
+                <div class="bg-blue-50 p-6 rounded-xl shadow-inner mb-6">
+                    <h3 class="text-3xl font-bold text-blue-800 mb-2">Your Custom Itinerary</h3>
+                    <p class="text-blue-600 text-lg">\${isShared ? \`**Shared by Expert \${creatorId}**\`: 'Refine this plan and share it to start earning commissions!'}</p>
+                    
+                    \${isShared ? \`
+                        <div class="mt-4 p-3 bg-blue-100 rounded-lg flex items-center justify-between">
+                            <span class="text-blue-800 font-semibold">Downloads: \${downloadCount.toLocaleString()}</span>
+                            <div class="space-x-2">
+                                <button onclick="renderMessageBox('This feature is coming soon!', 'bg-green-100 text-green-800')" class="px-3 py-1 bg-green-500 text-white text-sm rounded-lg hover:bg-green-600 transition">
+                                    Request Paid Advice
+                                </button>
+                                <button onclick="renderMessageBox('This feature is coming soon!', 'bg-yellow-100 text-yellow-700')" class="px-3 py-1 bg-yellow-500 text-white text-sm rounded-lg hover:bg-yellow-600 transition">
+                                    Book In-Person Guide
+                                </button>
+                            </div>
+                        </div>
+                    \` : \`
+                        <button onclick="saveAndShareItinerary()" id="share-button" class="w-full mt-4 bg-green-500 text-white py-2 rounded-lg font-semibold hover:bg-green-600 transition duration-200 shadow-md">
+                            Save & Share This Itinerary (Start Earning!)
+                        </button>
+                    \`}
+                </div>
+            \`;
+
+            itinerary.forEach(day => {
+                html += \`
+                    <div class="itinerary-step bg-white p-6 mb-4 rounded-xl shadow-lg border border-gray-200">
+                        <h4 class="text-2xl font-extrabold text-indigo-600 mb-2">Day \${day.day}: \${day.theme}</h4>
+                        <ul class="list-disc list-inside space-y-2 ml-4 text-gray-700">\`;
+                day.activities.forEach(activity => {
+                    html += \`<li>\${activity}</li>\`;
+                });
+                html += \`
+                        </ul>
+                    </div>
+                \`;
+            });
+
+            // Display sources if available
+            if (sources && sources.length > 0) {
+                html += \`<div class="mt-8 p-4 bg-gray-100 rounded-lg">
+                    <h5 class="text-sm font-semibold text-gray-700 mb-2">Sources Used for Grounding:</h5>
+                    <ul class="space-y-1">\`;
+                
+                // Only show up to 5 unique sources
+                const uniqueSources = Array.from(new Set(sources.map(s => s.uri)))
+                                        .map(uri => sources.find(s => s.uri === uri))
+                                        .slice(0, 5);
+                
+                uniqueSources.forEach(source => {
+                    if (source.uri && source.title) {
+                        html += \`
+                            <li class="gemini-source">
+                                <a href="\${source.uri}" target="_blank" rel="noopener noreferrer" class="hover:underline">
+                                    \${source.title}
+                                </a>
+                            </li>
+                        \`;
+                    }
+                });
+                html += \`</ul></div>\`;
+            }
+
+            html += \`<div id="share-output" class="mt-8"></div>\`;
+            itineraryOutput.innerHTML = html;
+        }
+
+        /** Saves the current itinerary to Firestore and displays sharing links. */
+        window.saveAndShareItinerary = async function() {
+            if (!itineraryData) {
+                renderMessageBox("Please generate an itinerary first before sharing.", 'bg-red-100 text-red-800');
+                return;
+            }
+
+            const shareOutputDiv = document.getElementById('share-output');
+            shareOutputDiv.innerHTML = '<div class="text-center text-blue-600 font-semibold">Saving your itinerary...</div>';
+            
+            // Generate a simple, unique ID (using the doc reference)
+            const newDocRef = doc(collection(db, ITINERARY_COLLECTION));
+            const itineraryId = newDocRef.id;
+            
+            try {
+                await setDoc(newDocRef, {
+                    creatorId: userId,
+                    createdAt: new Date(),
+                    prompt: promptInput.value.trim(),
+                    itinerary: itineraryData,
+                    downloadCount: 0 // Initialize the counter
+                });
+
+                const shareUrl = \`\${window.location.origin}\${window.location.pathname}?id=\${itineraryId}\`;
+
+                // Display success message and sharing tools
+                shareOutputDiv.innerHTML = \`
+                    <div class="bg-green-50 p-6 rounded-xl shadow-xl border-2 border-green-300 text-center">
+                        <h4 class="text-2xl font-bold text-green-700 mb-4">✅ Success! Your Itinerary is Live!</h4>
+                        <p class="text-gray-700 mb-4">Share this link or QR code to earn commissions when people download it:</p>
+                        
+                        <div class="flex flex-col items-center space-y-4">
+                            <!-- Share Link -->
+                            <div class="w-full max-w-md">
+                                <input type="text" id="share-link-input" value="\${shareUrl}" readonly
+                                    class="w-full p-3 border-2 border-green-500 rounded-lg text-sm bg-white text-gray-800">
+                                <button onclick="copyToClipboard('share-link-input')" 
+                                    class="mt-2 w-full bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 transition">
+                                    Copy Link
+                                </button>
+                            </div>
+
+                            <!-- QR Code Container -->
+                            <div class="p-4 bg-white border border-gray-300 rounded-lg shadow-md">
+                                <div id="qrcode-container"></div>
+                            </div>
+                        </div>
+                    </div>
+                \`;
+
+                // Generate QR Code
+                const qrcodeContainer = document.getElementById('qrcode-container');
+                new QRCode(qrcodeContainer, {
+                    text: shareUrl,
+                    width: 128,
+                    height: 128,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+
+            } catch (error) {
+                console.error("Error saving itinerary:", error);
+                shareOutputDiv.innerHTML = \`<div class="bg-red-100 p-4 rounded-lg text-red-800">Error saving itinerary: \${error.message}</div>\`;
+            }
+        };
+
+        /** Loads a shared itinerary and increments the download count using a transaction. */
+        window.loadSharedItinerary = async function(itineraryId) {
+            itineraryOutput.innerHTML = '';
+            loadingIndicator.classList.remove('hidden');
+            generatorView.classList.add('hidden'); // Hide generator view when loading a shared plan
+
+            const itineraryRef = doc(db, ITINERARY_COLLECTION, itineraryId);
+
+            try {
+                // 1. Get the document and increment counter in a transaction
+                await runTransaction(db, async (transaction) => {
+                    const itineraryDoc = await transaction.get(itineraryRef);
+                    if (!itineraryDoc.exists()) {
+                        throw new Error("Itinerary not found.");
+                    }
+
+                    // Get data
+                    const data = itineraryDoc.data();
+                    const newCount = (data.downloadCount || 0) + 1;
+
+                    // Update count
+                    transaction.update(itineraryRef, { downloadCount: newCount });
+                    
+                    // Store data globally to render
+                    itineraryData = data.itinerary;
+                    renderItinerary(data.itinerary, [], true, data.creatorId, newCount);
+                    
+                    renderMessageBox(\`You are viewing \${data.creatorId}'s itinerary. Download count incremented!\`, 'bg-indigo-100 text-indigo-800');
+                });
+
+            } catch (error) {
+                console.error("Error loading or updating itinerary:", error);
+                renderMessageBox(\`Could not load itinerary: \${error.message}\`, 'bg-red-100 text-red-800');
+            } finally {
+                loadingIndicator.classList.add('hidden');
+            }
+        };
+
+        /** Helper to copy text to clipboard */
+        window.copyToClipboard = function(elementId) {
+            const copyText = document.getElementById(elementId);
+            copyText.select();
+            copyText.setSelectionRange(0, 99999); // For mobile devices
+            try {
+                document.execCommand('copy');
+                renderMessageBox("Link copied to clipboard!", 'bg-green-100 text-green-800', 3000);
+            } catch (err) {
+                console.error('Could not copy text: ', err);
+                renderMessageBox("Failed to copy link. Please manually select and copy.", 'bg-red-100 text-red-800', 3000);
+            }
+        }
+        
+        /** Renders a temporary message box. */
+        let messageTimeout;
+        function renderMessageBox(message, className, duration = 5000) {
+            const existingBox = document.getElementById('message-box');
+            if (existingBox) existingBox.remove();
+            
+            const messageBox = document.createElement('div');
+            messageBox.id = 'message-box';
+            messageBox.className = \`fixed top-4 left-1/2 transform -translate-x-1/2 p-4 rounded-lg shadow-xl text-sm font-medium z-50 \${className}\`;
+            messageBox.textContent = message;
+            document.body.appendChild(messageBox);
+
+            if (messageTimeout) clearTimeout(messageTimeout);
+            messageTimeout = setTimeout(() => {
+                messageBox.remove();
+            }, duration);
+        }
+
+        // --- Leaderboard Functions ---
+
+        /** Generates mock Caribbean data for the leaderboard. */
+        function getMockCaribbeanGuides() {
+            return [
+                { name: "Salty Seas Sam", userId: "sam-783kjd", niche: "Sailing & Remote Islands", downloads: 98721, avatar: "🏝️" },
+                { name: "Island Hopper Jane", userId: "jane-927skw", niche: "Affordable Beach Getaways", downloads: 85344, avatar: "🍹" },
+                { name: "Luxury Liam", userId: "liam-332wpa", niche: "5-Star Resorts & Fine Dining", downloads: 74102, avatar: "💎" },
+                { name: "Adventure Alana", userId: "alana-104lss", niche: "Hiking & Underwater Caves", downloads: 68995, avatar: "🤿" },
+                { name: "Cuba Connoisseur", userId: "cuba-210tyu", niche: "Havana Culture & History", downloads: 55678, avatar: "🇨🇺" },
+                { name: "Yacht Yard Yancy", userId: "yancy-505pmn", niche: "Cruise Ship Excursions", downloads: 49201, avatar: "🚢" },
+                { name: "Dominican Dreamer", userId: "dom-871oqe", niche: "All-Inclusive & Family", downloads: 41230, avatar: "🇩🇴" },
+                { name: "Puerto Rico Pro", userId: "rico-448lza", niche: "Nightlife & Local Cuisine", downloads: 32900, avatar: "🇵🇷" },
+                { name: "Rastafari Rex", userId: "rex-612asd", niche: "Jamaica Budget Travel", downloads: 28760, avatar: "🇯🇲" },
+                { name: "Haitian Heart", userId: "haiti-099qwx", niche: "Sustainable Tourism", downloads: 19455, avatar: "🇭🇹" }
+            ].sort((a, b) => b.downloads - a.downloads);
+        }
+
+        /** Populates and displays the leaderboard. */
+        function populateLeaderboard() {
+            const leaderboardList = document.getElementById('leaderboard-list');
+            const guides = getMockCaribbeanGuides();
+            leaderboardList.innerHTML = ''; // Clear existing content
+
+            guides.forEach((guide, index) => {
+                const rankColor = index === 0 ? 'bg-yellow-400 text-yellow-900' : 
+                                index === 1 ? 'bg-gray-300 text-gray-800' : 
+                                index === 2 ? 'bg-amber-800 text-white' : 
+                                'bg-white text-gray-700 border-gray-200 border';
+                
+                const card = document.createElement('div');
+                card.className = \`p-5 rounded-xl shadow-lg flex items-center justify-between \${rankColor}\`;
+                
+                card.innerHTML = \`
+                    <div class="flex items-center space-x-4">
+                        <span class="text-3xl font-extrabold w-8 text-center">\${index + 1}</span>
+                        <div class="text-4xl">\${guide.avatar}</div>
+                        <div>
+                            <h3 class="text-xl font-bold">\${guide.name}</h3>
+                            <p class="text-sm \${index < 3 ? 'text-gray-700' : 'text-gray-500'}">\${guide.niche}</p>
+                            <p class="text-xs mt-1 \${index < 3 ? 'text-gray-800' : 'text-blue-600'}">Expert ID: \${guide.userId}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-2xl font-bold text-indigo-700">\${guide.downloads.toLocaleString()}</p>
+                        <p class="text-xs \${index < 3 ? 'text-gray-800' : 'text-gray-500'}">Itinerary Downloads</p>
+                        <button onclick="renderMessageBox('Simulating download of \${guide.name}\\'s top itinerary. Tracking commission!', 'bg-blue-100 text-blue-800')"
+                            class="mt-2 px-3 py-1 bg-blue-600 text-white text-xs font-semibold rounded-full hover:bg-blue-700 transition">
+                            View & Download
+                        </button>
+                    </div>
+                \`;
+                leaderboardList.appendChild(card);
+            });
+        }
+
+        /** Toggles view to the Itinerary Generator */
+        window.showGenerator = function() {
+            generatorView.classList.remove('hidden');
+            leaderboardView.classList.add('hidden');
+            marketingCards.classList.remove('hidden');
+            btnGenerator.innerHTML = '<span class="text-blue-600 border-b-2 border-blue-600">AI Itinerary Generator</span>';
+            btnLeaderboard.innerHTML = '<span class="text-gray-700">View Top Guides</span>';
+            btnLeaderboard.classList.remove('bg-blue-100');
+            btnLeaderboard.classList.add('bg-gray-200');
+            btnGenerator.classList.remove('bg-gray-200');
+            btnGenerator.classList.add('bg-blue-100');
+        }
+
+        /** Toggles view to the Leaderboard */
+        window.showLeaderboard = function() {
+            populateLeaderboard(); // Always refresh on view
+            generatorView.classList.add('hidden');
+            leaderboardView.classList.remove('hidden');
+            marketingCards.classList.add('hidden');
+            btnLeaderboard.innerHTML = '<span class="text-blue-600 border-b-2 border-blue-600">View Top Guides</span>';
+            btnGenerator.innerHTML = '<span class="text-gray-700">AI Itinerary Generator</span>';
+            btnGenerator.classList.remove('bg-blue-100');
+            btnGenerator.classList.add('bg-gray-200');
+            btnLeaderboard.classList.remove('bg-gray-200');
+            btnLeaderboard.classList.add('bg-blue-100');
+        }
+
+        // --- Initial Load ---
+        window.onload = initializeFirebase;
+    </script>
+</body>
+</html>
